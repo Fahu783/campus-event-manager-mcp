@@ -1,0 +1,15 @@
+{
+  "servers": {
+    "campus-event-manager": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/server/index.js"
+      ],
+      "env": {
+        "DB_PATH": "${workspaceFolder}/server/db/campus_events.db",
+        "LOG_LEVEL": "info"
+      }
+    }
+  }
+}

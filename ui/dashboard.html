@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Events & Seat Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .header h1 { font-size: 1.35rem; font-weight: 700; }
+    .header p { color: var(--muted); font-size: 0.88rem; }
+    .badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    input, select, button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+    input { flex: 1; min-width: 180px; }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .stat-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    .stat-value { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .event-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .event-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .event-title { font-size: 1.02rem; font-weight: 600; }
+    .cat-pill {
+      font-size: 0.74rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.16);
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+    .meta { color: var(--muted); font-size: 0.84rem; margin-top: 6px; }
+    .desc { font-size: 0.88rem; color: #cbd5e1; margin-top: 8px; }
+    .bar-wrap {
+      background: #0f172a;
+      border-radius: 999px;
+      height: 8px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .bar-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+    .bar-fill.high { background: var(--warn); }
+    .bar-fill.full { background: var(--danger); }
+    .footer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .seats-ok { color: var(--success); font-weight: 600; }
+    .seats-low { color: var(--warn); font-weight: 600; }
+    .seats-none { color: var(--danger); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>Campus Events &amp; Seat Availability</h1>
+      <p>Interactive MCP UI Resource (<code>ui://campus-events/dashboard</code>)</p>
+    </div>
+    <span class="badge" id="statusBadge">Ready</span>
+  </div>
+
+  <div class="controls">
+    <input id="searchInput" type="text" placeholder="Search events by title, venue, or topic..." />
+    <select id="categoryFilter">
+      <option value="">All Categories</option>
+      <option value="Tech">Tech</option>
+      <option value="Workshop">Workshop</option>
+      <option value="Cultural">Cultural</option>
+      <option value="Seminar">Seminar</option>
+      <option value="Sports">Sports</option>
+    </select>
+    <button id="refreshBtn" type="button">Refresh</button>
+  </div>
+
+  <div class="stats" id="statsRow"></div>
+  <div class="grid" id="eventsGrid"></div>
+
+  <script>
+    const FALLBACK_DATA = {
+      totals: { total_events: 5, total_capacity: 850, total_booked: 614, total_remaining: 236 },
+      events: [
+        { id: 1, title: 'Agentic AI & MCP Hands-On Workshop', category: 'Workshop', venue: 'Auditorium Hall A', event_date: '2027-01-18 10:00', capacity: 120, booked_count: 84, seats_remaining: 36, description: 'Build tool-enabled AI workflows and interactive ui:// resources using Model Context Protocol.' },
+        { id: 2, title: 'Inter-College Hackathon 2027', category: 'Tech', venue: 'Innovation Lab 204', event_date: '2027-02-04 09:00', capacity: 150, booked_count: 142, seats_remaining: 8, description: '24-hour sprint solving campus sustainability, healthcare, and cloud scheduling challenges.' },
+        { id: 3, title: 'Annual Cultural Night: Rhythm & Verse', category: 'Cultural', venue: 'Open Air Amphitheatre', event_date: '2027-02-14 17:30', capacity: 300, booked_count: 215, seats_remaining: 85, description: 'Live music, stand-up comedy, spoken word, and student band performances.' },
+        { id: 4, title: 'Cloud & Distributed Systems Colloquium', category: 'Seminar', venue: 'Seminar Hall 301', event_date: '2027-02-22 14:00', capacity: 80, booked_count: 45, seats_remaining: 35, description: 'Industry talk and Q&A on GPU scheduling, observability, and resilient microservices.' },
+        { id: 5, title: 'Campus Football & Athletics League', category: 'Sports', venue: 'Main Sports Ground', event_date: '2027-03-03 07:30', capacity: 200, booked_count: 128, seats_remaining: 72, description: 'Inter-department football knockouts, sprint relays, and endurance challenges.' }
+      ]
+    };
+
+    let currentPayload = window.__MCP_EVENT_DATA__ || FALLBACK_DATA;
+
+    function render(data) {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const category = document.getElementById('categoryFilter').value;
+
+      const filtered = (data.events || []).filter((ev) => {
+        const matchesCat = !category || ev.category === category;
+        const matchesQuery = !query ||
+          ev.title.toLowerCase().includes(query) ||
+          ev.venue.toLowerCase().includes(query) ||
+          ev.description.toLowerCase().includes(query);
+        return matchesCat && matchesQuery;
+      });
+
+      const totals = data.totals || {
+        total_events: filtered.length,
+        total_capacity: filtered.reduce((a, b) => a + b.capacity, 0),
+        total_booked: filtered.reduce((a, b) => a + b.booked_count, 0),
+        total_remaining: filtered.reduce((a, b) => a + b.seats_remaining, 0)
+      };
+
+      document.getElementById('statsRow').innerHTML = `
+        <div class="stat-card"><div class="stat-label">Events</div><div class="stat-value">${totals.total_events}</div></div>
+        <div class="stat-card"><div class="stat-label">Total Capacity</div><div class="stat-value">${totals.total_capacity}</div></div>
+        <div class="stat-card"><div class="stat-label">Seats Booked</div><div class="stat-value">${totals.total_booked}</div></div>
+        <div class="stat-card"><div class="stat-label">Seats Left</div><div class="stat-value">${totals.total_remaining}</div></div>
+      `;
+
+      const grid = document.getElementById('eventsGrid');
+      if (filtered.length === 0) {
+        grid.innerHTML = '<p style="color:#94a3b8;">No matching events found.</p>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map((ev) => {
+        const pct = ev.capacity > 0 ? Math.min(100, Math.round((ev.booked_count / ev.capacity) * 100)) : 0;
+        const fillClass = pct >= 100 ? 'full' : pct >= 80 ? 'high' : '';
+        const seatClass = ev.seats_remaining === 0 ? 'seats-none' : ev.seats_remaining <= 15 ? 'seats-low' : 'seats-ok';
+        const seatLabel = ev.seats_remaining === 0 ? 'Sold Out' : `${ev.seats_remaining} seats left`;
+
+        return `
+          <div class="event-card">
+            <div>
+              <div class="event-top">
+                <div class="event-title">${escapeHtml(ev.title)}</div>
+                <span class="cat-pill">${escapeHtml(ev.category)}</span>
+              </div>
+              <div class="meta">${escapeHtml(ev.event_date)} &bull; ${escapeHtml(ev.venue)}</div>
+              <div class="desc">${escapeHtml(ev.description)}</div>
+            </div>
+            <div>
+              <div class="footer-row">
+                <span>${ev.booked_count} / ${ev.capacity} booked (${pct}%)</span>
+                <span class="${seatClass}">${seatLabel}</span>
+              </div>
+              <div class="bar-wrap"><div class="bar-fill ${fillClass}" style="width:${pct}%"></div></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('message', (event) => {
+      const msg = event.data;
+      if (msg && msg.type === 'mcp-event-summary' && msg.payload) {
+        currentPayload = msg.payload;
+        document.getElementById('statusBadge').textContent = 'Synced via MCP';
+        render(currentPayload);
+      }
+    });
+
+    document.getElementById('searchInput').addEventListener('input', () => render(currentPayload));
+    document.getElementById('categoryFilter').addEventListener('change', () => render(currentPayload));
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('categoryFilter').value = '';
+      render(currentPayload);
+    });
+
+    render(currentPayload);
+  </script>
+</body>
+</html>
